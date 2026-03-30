@@ -1,0 +1,204 @@
+School of Computer Science and Engineering
+Program- B.Tech/BCA
+Course Code- CSET352/CBCA280
+
+Type- Sp. Elective
+Course Name: Digital Currencies and Blockchain
+
+Year2026
+Date- 23/03/2026
+
+Semester- Even
+Batch- Blockchain
+
+Lab Assignment 7
+Exp No
+Name
+CO1 CO2 CO3
+7
+Build a smart contract to demonstrate how blockchain technologies
+can simplify and improve efficiencies in today’s fund distribution.
+The process to purchase a fund is significantly simplified for a
+customer, which may increase customer loyalty and sales volume.
+Objectives: To build a smart contract to simplify the mutual fund distribution for customers.
+Outcomes: After completing this lab assignments, the students will be able to understand the flow of
+building a Dapp for mutual fund distribution using ERC 20 token through Ethereum network.
+
+Hands-on Learning
+1. ERC20 Integration:
+o Uses IERC20 from OpenZeppelin to interact with any ERC20 token.
+o The mutual fund distributes the specified ERC20 token.
+o fundToken address is set in the constructor and can be changed by the owner.
+2. Share Management:
+o shares mapping: Tracks the number of shares held by each customer.
+o purchaseShares(): Allows customers to purchase shares using the ERC20 token.
+3. Distribution Logic:
+o distributionInterval: Sets the interval for automatic fund distribution.
+o lastDistributionTime: Tracks the time of the last distribution.
+o distributeFunds(): Distributes funds proportionally to share holdings.
+o claimRewards(): Allows for individual claim of rewards after the distribution interval
+has elapsed.
+4. Security:
+o Ownable from OpenZeppelin: Restricts administrative functions to the contract owner.
+o SafeMath from OpenZeppelin: Prevents arithmetic overflows.
+o require() statements: Enforce conditions and prevent errors.
+5. Events:
+o Distribution, SharePurchase, and Claimed events: Emit events for tracking and
+monitoring.
+6. Gas Optimization:
+o Uses storage keyword for efficient data access.
+7. Customer Retrieval:
+o getCustomers(): Retrieves a list of all customers who hold shares.
+8. Flexibility:
+o setDistributionInterval(): Allows the owner to change the distribution interval.
+o setFundToken(): Allows the owner to change the ERC20 token being distributed.
+How to Use:
+1. Deploy ERC20 Token: Deploy your mutual fund's ERC20 token contract.
+
+School of Computer Science and Engineering
+2. Deploy Marketplace: Deploy the MutualFundDistribution contract, providing the ERC20
+token address and distribution interval in the constructor.
+3. Purchase Shares: Customers call purchaseShares() to buy shares.
+4. Distribute Funds: The owner calls distributeFunds() to distribute funds.
+5. Claim Rewards: Customers call claimRewards() to claim their rewards.
+Frontend Integration (Conceptual):
+•
+•
+•
+•
+
+Use Web3.js or Ethers.js to interact with the smart contract.
+Create a user interface for purchasing shares and claiming rewards.
+Display share holdings and distribution history.
+Handle ERC20 token transfers.
+
+Important Notes:
+•
+•
+•
+•
+•
+•
+•
+•
+
+Testing: Thoroughly test the contract on a testnet before deploying to the mainnet.
+Auditing: Consider having the contract audited by a reputable security firm.
+Frontend Security: Implement proper security measures in your frontend application.
+Gas Optimization: Optimize the contract for gas efficiency, especially for frequently used
+functions.
+User Experience: Design a user-friendly interface for interacting with the mutual fund.
+Legal Considerations: Consult with legal experts to ensure compliance with relevant
+regulations.
+Off-Chain Data: Consider using off-chain storage for large datasets or complex calculations.
+Upgradability: Design the contract to be upgradable if needed.
+
+Smart contract:
+pragma solidity ^0.8.0;
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/math/SafeMath.sol";
+contract MutualFundDistribution is Ownable {
+using SafeMath for uint256;
+IERC20 public fundToken; // Address of the mutual fund token
+uint256 public distributionInterval; // Interval in seconds for
+distribution
+uint256 public lastDistributionTime;
+mapping(address => uint256) public shares; // Customer address
+=> shares held
+mapping(address => uint256) public lastClaimTime; // Customer
+address => last claim time
+event Distribution(uint256 amount);
+event SharePurchase(address indexed customer, uint256 amount);
+event Claimed(address indexed customer, uint256 amount);
+constructor(address _fundToken, uint256 _distributionInterval) {
+fundToken = IERC20(_fundToken);
+distributionInterval = _distributionInterval;
+
+School of Computer Science and Engineering
+
+lastDistributionTime = block.timestamp;
+}
+
+function purchaseShares(uint256 _amount) public {
+require(fundToken.transferFrom(msg.sender, address(this),
+_amount), "Token transfer failed");
+shares[msg.sender] = shares[msg.sender].add(_amount);
+emit SharePurchase(msg.sender, _amount);
+}
+function distributeFunds() public onlyOwner {
+require(block.timestamp >=
+lastDistributionTime.add(distributionInterval), "Distribution
+interval not reached");
+uint256 totalShares = getTotalShares();
+require(totalShares > 0, "No shares held");
+uint256 contractBalance =
+fundToken.balanceOf(address(this));
+require(contractBalance > 0, "No funds to distribute");
+for (address customer : getCustomers()) {
+uint256 customerShares = shares[customer];
+uint256 distributionAmount =
+contractBalance.mul(customerShares).div(totalShares);
+if (distributionAmount > 0) {
+require(fundToken.transfer(customer,
+distributionAmount), "Customer token transfer failed");
+lastClaimTime[customer] = block.timestamp;
+}
+}
+lastDistributionTime = block.timestamp;
+emit Distribution(contractBalance);
+}
+function claimRewards() public {
+uint256 totalShares = getTotalShares();
+require(totalShares > 0, "No shares held");
+uint256 contractBalance =
+fundToken.balanceOf(address(this));
+require(contractBalance > 0, "No funds to distribute");
+uint256 customerShares = shares[msg.sender];
+uint256 distributionAmount =
+contractBalance.mul(customerShares).div(totalShares);
+require(block.timestamp >=
+lastClaimTime[msg.sender].add(distributionInterval), "Claim interval
+not reached");
+
+School of Computer Science and Engineering
+require(fundToken.transfer(msg.sender, distributionAmount),
+"Customer token transfer failed");
+lastClaimTime[msg.sender] = block.timestamp;
+emit Claimed(msg.sender, distributionAmount);
+}
+function getTotalShares() public view returns (uint256) {
+uint256 totalShares = 0;
+for (address customer : getCustomers()) {
+totalShares = totalShares.add(shares[customer]);
+}
+return totalShares;
+}
+function getCustomers() public view returns (address[] memory) {
+address[] memory customers = new address[](shares.length);
+uint256 index = 0;
+for (address customer : shares) {
+customers[index] = customer;
+index++;
+}
+return customers;
+}
+function setDistributionInterval(uint256 _interval) public
+onlyOwner {
+distributionInterval = _interval;
+}
+function setFundToken(address _tokenAddress) public onlyOwner{
+fundToken = IERC20(_tokenAddress);
+}
+}
+Problems for Assessment
+Task: Build and demonstrate the Dapp for mutual fund distribution using ERC20 market place.
+Submission Instructions:
+1. Submission requires the screen shots of all the incurred steps to execute a shell script or a video
+showing the whole process.
+2. All these files are in single zip folder.
+3. Use the naming convention: Prog_CourseCode_RollNo_LabNo.docx (Example:
+BTech3rdSem_CSET213_ E21CSEU002_Lab1.1)
+4. Submission is through LMS only
+
+
